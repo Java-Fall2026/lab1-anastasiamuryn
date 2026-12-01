@@ -1,0 +1,332 @@
+@host = http://localhost:8080
+
+### 1. GET animals: whole collection
+GET {{host}}/api/animals
+
+### 2. GET animals: filter by nickname, sort, order, limit
+GET {{host}}/api/animals?nickname=o&sort=birthDate&order=DESC&limit=5
+
+### 3. GET animals: birth date range with pagination
+GET {{host}}/api/animals?bornFrom=2019-01-01&bornTo=2022-12-31&sort=nickname&limit=3&offset=1
+
+### 4. GET animals: order only, sorted by identity
+GET {{host}}/api/animals?order=DESC
+
+### 5. GET animals: stats by health
+GET {{host}}/api/animals/stats
+
+### 6. GET animal by identity: 200
+GET {{host}}/api/animals/CHIP001
+
+### 7. GET animal by identity: 404
+GET {{host}}/api/animals/CHIP999
+
+### 8. POST animal: 201 with Location (Cyrillic nickname)
+POST {{host}}/api/animals
+Content-Type: application/json
+
+{
+  "chipNumber": "CHIP200",
+  "nickname": "Барсик",
+  "species": { "speciesCode": "CAT002", "commonName": "Cat", "diet": "CARNIVORE" },
+  "birthDate": "2023-03-15",
+  "health": "HEALTHY"
+}
+
+### 9. GET created animal
+GET {{host}}/api/animals/CHIP200
+
+### 10. PUT animal: 200
+PUT {{host}}/api/animals/CHIP200
+Content-Type: application/json
+
+{
+  "chipNumber": "CHIP200",
+  "nickname": "Барсик",
+  "species": { "speciesCode": "CAT002", "commonName": "Cat", "diet": "CARNIVORE" },
+  "birthDate": "2023-03-15",
+  "health": "QUARANTINE"
+}
+
+### 11. PUT animal: 404 (no such animal)
+PUT {{host}}/api/animals/CHIP999
+Content-Type: application/json
+
+{
+  "chipNumber": "CHIP999",
+  "nickname": "Ghost",
+  "species": { "speciesCode": "CAT002", "commonName": "Cat", "diet": "CARNIVORE" },
+  "birthDate": "2023-03-15",
+  "health": "HEALTHY"
+}
+
+### 12. PUT animal: 400 (identity in body differs from path)
+PUT {{host}}/api/animals/CHIP200
+Content-Type: application/json
+
+{
+  "chipNumber": "CHIP201",
+  "nickname": "Барсик",
+  "species": { "speciesCode": "CAT002", "commonName": "Cat", "diet": "CARNIVORE" },
+  "birthDate": "2023-03-15",
+  "health": "HEALTHY"
+}
+
+### 13. DELETE animal: 204
+DELETE {{host}}/api/animals/CHIP200
+
+### 14. GET deleted animal: 404
+GET {{host}}/api/animals/CHIP200
+
+### 15. POST animal: 400 validation (several violations)
+POST {{host}}/api/animals
+Content-Type: application/json
+
+{
+  "chipNumber": "CHIP201",
+  "nickname": "A",
+  "species": { "speciesCode": "DOG001", "commonName": "Dog", "diet": "PLANTS" },
+  "birthDate": "2999-01-01",
+  "health": "SICK"
+}
+
+### 16. POST animal: 400 broken JSON
+POST {{host}}/api/animals
+Content-Type: application/json
+
+{ "chipNumber": "CHIP202", "nickname": "Rex"
+
+### 17. POST animal: 400 wrong JSON type (array instead of object)
+POST {{host}}/api/animals
+Content-Type: application/json
+
+[ "CHIP203" ]
+
+### 18. POST animal: 400 unknown field in body
+POST {{host}}/api/animals
+Content-Type: application/json
+
+{
+  "chipNumber": "CHIP204",
+  "nickname": "Rex",
+  "color": "black",
+  "species": { "speciesCode": "DOG001", "commonName": "Dog", "diet": "CARNIVORE" },
+  "birthDate": "2020-01-01",
+  "health": "HEALTHY"
+}
+
+### 19. POST animal: 409 duplicate identity
+POST {{host}}/api/animals
+Content-Type: application/json
+
+{
+  "chipNumber": "CHIP001",
+  "nickname": "Bobby",
+  "species": { "speciesCode": "DOG001", "commonName": "Dog", "diet": "CARNIVORE" },
+  "birthDate": "2020-01-01",
+  "health": "HEALTHY"
+}
+
+### 20. POST animal: 415 wrong Content-Type
+POST {{host}}/api/animals
+Content-Type: text/plain
+
+CHIP205
+
+### 21. GET animals: 400 unknown sort field
+GET {{host}}/api/animals?sort=color
+
+### 22. GET animals: 400 unknown order
+GET {{host}}/api/animals?order=SIDEWAYS
+
+### 23. GET animals: 400 negative limit
+GET {{host}}/api/animals?limit=-5
+
+### 24. GET animals: 400 limit is not a number
+GET {{host}}/api/animals?limit=abc
+
+### 25. GET animals: 400 bad date
+GET {{host}}/api/animals?bornFrom=yesterday
+
+### 26. GET animals: 400 unknown query parameter
+GET {{host}}/api/animals?colour=black
+
+### 27. DELETE animals collection: 405
+DELETE {{host}}/api/animals
+
+### 28. POST animal item: 405
+POST {{host}}/api/animals/CHIP001
+Content-Type: application/json
+
+{}
+
+### 29. PATCH animal item: 405
+PATCH {{host}}/api/animals/CHIP001
+
+### 30. GET animals: 404 extra path segment
+GET {{host}}/api/animals/CHIP001/extra
+
+### 31. GET unknown path: 404
+GET {{host}}/api/unknown
+
+### 32. GET schedules: whole collection
+GET {{host}}/api/schedules
+
+### 33. GET schedules: filter by keeper, sort, order, limit
+GET {{host}}/api/schedules?keeper=ivan&sort=feedingsPerDay&order=DESC&limit=3
+
+### 34. GET schedules: start date range with pagination
+GET {{host}}/api/schedules?startFrom=2020-01-01&startTo=2023-12-31&sort=startDate&limit=4&offset=1
+
+### 35. GET schedules: stats, average feedings by keeper
+GET {{host}}/api/schedules/stats
+
+### 36. GET schedule by identity: 200 (| is encoded as %7C)
+GET {{host}}/api/schedules/CHIP001%7C2020-01-10
+
+### 37. GET schedule by identity: 404
+GET {{host}}/api/schedules/CHIP999%7C2020-01-10
+
+### 38. POST schedule: 201 with Location
+POST {{host}}/api/schedules
+Content-Type: application/json
+
+{
+  "animal": {
+    "chipNumber": "CHIP001",
+    "nickname": "Bob",
+    "species": { "speciesCode": "DOG001", "commonName": "Dog", "diet": "CARNIVORE" },
+    "birthDate": "2016-05-23",
+    "health": "HEALTHY"
+  },
+  "keeper": { "employeeBadge": "K100", "fullName": "Ivan Petrenko", "hireDate": "2015-03-10" },
+  "startDate": "2024-05-01",
+  "endDate": null,
+  "feedingsPerDay": 3
+}
+
+### 39. GET created schedule
+GET {{host}}/api/schedules/CHIP001%7C2024-05-01
+
+### 40. PUT schedule: 200
+PUT {{host}}/api/schedules/CHIP001%7C2024-05-01
+Content-Type: application/json
+
+{
+  "animal": {
+    "chipNumber": "CHIP001",
+    "nickname": "Bob",
+    "species": { "speciesCode": "DOG001", "commonName": "Dog", "diet": "CARNIVORE" },
+    "birthDate": "2016-05-23",
+    "health": "HEALTHY"
+  },
+  "keeper": { "employeeBadge": "K100", "fullName": "Ivan Petrenko", "hireDate": "2015-03-10" },
+  "startDate": "2024-05-01",
+  "endDate": "2025-05-01",
+  "feedingsPerDay": 4
+}
+
+### 41. PUT schedule: 400 (identity in body differs from path)
+PUT {{host}}/api/schedules/CHIP001%7C2024-05-01
+Content-Type: application/json
+
+{
+  "animal": {
+    "chipNumber": "CHIP001",
+    "nickname": "Bob",
+    "species": { "speciesCode": "DOG001", "commonName": "Dog", "diet": "CARNIVORE" },
+    "birthDate": "2016-05-23",
+    "health": "HEALTHY"
+  },
+  "keeper": { "employeeBadge": "K100", "fullName": "Ivan Petrenko", "hireDate": "2015-03-10" },
+  "startDate": "2024-06-01",
+  "endDate": null,
+  "feedingsPerDay": 4
+}
+
+### 42. PUT schedule: 404
+PUT {{host}}/api/schedules/CHIP001%7C2030-01-01
+Content-Type: application/json
+
+{
+  "animal": {
+    "chipNumber": "CHIP001",
+    "nickname": "Bob",
+    "species": { "speciesCode": "DOG001", "commonName": "Dog", "diet": "CARNIVORE" },
+    "birthDate": "2016-05-23",
+    "health": "HEALTHY"
+  },
+  "keeper": { "employeeBadge": "K100", "fullName": "Ivan Petrenko", "hireDate": "2015-03-10" },
+  "startDate": "2030-01-01",
+  "endDate": null,
+  "feedingsPerDay": 2
+}
+
+### 43. DELETE schedule: 204
+DELETE {{host}}/api/schedules/CHIP001%7C2024-05-01
+
+### 44. GET deleted schedule: 404
+GET {{host}}/api/schedules/CHIP001%7C2024-05-01
+
+### 45. POST schedule: 400 custom annotation (end before start, start before birth and hire date)
+POST {{host}}/api/schedules
+Content-Type: application/json
+
+{
+  "animal": {
+    "chipNumber": "CHIP001",
+    "nickname": "Bob",
+    "species": { "speciesCode": "DOG001", "commonName": "Dog", "diet": "CARNIVORE" },
+    "birthDate": "2016-05-23",
+    "health": "HEALTHY"
+  },
+  "keeper": { "employeeBadge": "K100", "fullName": "Ivan Petrenko", "hireDate": "2015-03-10" },
+  "startDate": "2010-01-01",
+  "endDate": "2009-01-01",
+  "feedingsPerDay": 9
+}
+
+### 46. POST schedule: 400 broken JSON
+POST {{host}}/api/schedules
+Content-Type: application/json
+
+{ "animal": 
+
+### 47. POST schedule: 409 duplicate identity
+POST {{host}}/api/schedules
+Content-Type: application/json
+
+{
+  "animal": {
+    "chipNumber": "CHIP001",
+    "nickname": "Bob",
+    "species": { "speciesCode": "DOG001", "commonName": "Dog", "diet": "CARNIVORE" },
+    "birthDate": "2016-05-23",
+    "health": "HEALTHY"
+  },
+  "keeper": { "employeeBadge": "K100", "fullName": "Ivan Petrenko", "hireDate": "2015-03-10" },
+  "startDate": "2020-01-10",
+  "endDate": null,
+  "feedingsPerDay": 3
+}
+
+### 48. POST schedule: 415 wrong Content-Type
+POST {{host}}/api/schedules
+Content-Type: application/xml
+
+<schedule/>
+
+### 49. GET schedules: 400 unknown sort field
+GET {{host}}/api/schedules?sort=color
+
+### 50. GET schedules: 400 negative offset
+GET {{host}}/api/schedules?offset=-1
+
+### 51. DELETE schedules collection: 405
+DELETE {{host}}/api/schedules
+
+### 52. POST schedule item: 405
+POST {{host}}/api/schedules/CHIP001%7C2020-01-10
+Content-Type: application/json
+
+{}

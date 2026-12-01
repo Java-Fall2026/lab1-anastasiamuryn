@@ -43,4 +43,18 @@ public class AppConfig {
     public Path path(String key) {
         return Path.of(get(key));
     }
+
+    public int port(String key) {
+        String value = get(key);
+        int port;
+        try {
+            port = Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Property " + key + " must be a number, got: " + value);
+        }
+        if (port < 0 || port > 65535) {
+            throw new IllegalArgumentException("Property " + key + " must be in range 0 to 65535, got: " + value);
+        }
+        return port;
+    }
 }

@@ -5,19 +5,18 @@ import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import ua.shelter.api.ApiServer;
 import ua.shelter.io.AppConfig;
 import ua.shelter.io.DataLoader;
 import ua.shelter.io.FileStorage;
 import ua.shelter.io.LoadResult;
 import ua.shelter.model.Animal;
 import ua.shelter.model.CareSchedule;
-import ua.shelter.model.Species;
 import ua.shelter.repository.AnimalRepository;
 import ua.shelter.repository.CareScheduleRepository;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.NoSuchElementException;
 
@@ -29,103 +28,96 @@ public class Main {
         log.info("Application started");
 
         System.out.println("Читання конфігурації");
+        int port;
         Path animalsFile;
         Path schedulesFile;
-        Path brokenFile;
-        Path outputFile;
+        Path animalsSaveFile;
+        Path schedulesSaveFile;
         try {
             AppConfig config = AppConfig.fromClasspath();
+            port = config.port("server.port");
             animalsFile = config.path("animals.file");
             schedulesFile = config.path("schedules.file");
-            brokenFile = config.path("broken.file");
-            outputFile = config.path("output.file");
-        } catch (IOException | NoSuchElementException e) {
+            animalsSaveFile = config.path("animals.save.file");
+            schedulesSaveFile = config.path("schedules.save.file");
+        } catch (IOException | NoSuchElementException | IllegalArgumentException e) {
             log.error("Configuration error: {}", e.getMessage());
             System.out.println("Помилка конфігурації: " + e.getMessage());
             return;
         }
         log.info("Configuration loaded from app.properties");
+        System.out.println("Порт сервера: " + port);
         System.out.println("Файл тварин: " + animalsFile);
         System.out.println("Файл графіків догляду: " + schedulesFile);
-        System.out.println("Пошкоджений файл: " + brokenFile);
-        System.out.println("Файл для збереження: " + outputFile);
+        System.out.println("Збереження тварин: " + animalsSaveFile);
+        System.out.println("Збереження графіків догляду: " + schedulesSaveFile);
 
-        try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
-            run(factory.getValidator(), animalsFile, schedulesFile, brokenFile, outputFile);
-        }
-        log.info("Application finished");
-    }
-
-    private static void run(Validator validator, Path animalsFile, Path schedulesFile,
-                            Path brokenFile, Path outputFile) {
         AnimalRepository animalRepo = new AnimalRepository();
         CareScheduleRepository scheduleRepo = new CareScheduleRepository();
-        DataLoader<Animal> animalLoader = new DataLoader<>(Animal.class, animalRepo, validator);
-        DataLoader<CareSchedule> scheduleLoader = new DataLoader<>(CareSchedule.class, scheduleRepo, validator);
 
         System.out.println("\nЗавантаження файлів даних");
-        LoadResult animalsResult = animalLoader.load(animalsFile);
-        printSummary(animalsFile, animalsResult);
-        LoadResult schedulesResult = scheduleLoader.load(schedulesFile);
-        printSummary(schedulesFile, schedulesResult);
-        LoadResult total = animalsResult.merge(schedulesResult);
-        System.out.println("Разом: прочитано " + total.read() + ", додано " + total.added()
-                + ", відкинуто " + total.rejectedCount());
+        try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
+            Validator validator = factory.getValidator();
+            LoadResult animalsResult = new DataLoader<>(Animal.class, animalRepo, validator).load(animalsFile);
+            printSummary(animalsFile, animalsResult);
+            LoadResult schedulesResult = new DataLoader<>(CareSchedule.class, scheduleRepo, validator)
+                    .load(schedulesFile);
+            printSummary(schedulesFile, schedulesResult);
+            LoadResult total = animalsResult.merge(schedulesResult);
+            System.out.println("Разом: прочитано " + total.read() + ", додано " + total.added()
+                    + ", відкинуто " + total.rejectedCount());
+        }
         System.out.println("У репозиторіях: тварин " + animalRepo.size()
                 + ", графіків догляду " + scheduleRepo.size());
 
-        System.out.println("\nВідкинуті записи");
-        printRejected(animalsResult);
-        printRejected(schedulesResult);
-
-        System.out.println("Спроба завантажити пошкоджений файл");
-        int before = animalRepo.size();
-        LoadResult brokenResult = animalLoader.load(brokenFile);
-        printSummary(brokenFile, brokenResult);
-        printRejected(brokenResult);
-        System.out.println("Тварин у репозиторії до: " + before + ", після: " + animalRepo.size()
-                + " (програма продовжує роботу)");
-
-        System.out.println("\nЗміна репозиторію та збереження в новий файл");
-        animalRepo.removeByIdentity("CHIP002");
-        animalRepo.findByIdentity("CHIP001").ifPresent(animal -> animal.setHealth("QUARANTINE"));
-        animalRepo.add(Animal.of("CHIP100", "Zeus", new Species("DOG001", "Dog", "CARNIVORE"),
-                LocalDate.of(2025, 3, 3), "HEALTHY"));
-        System.out.println("Видалено CHIP002, змінено здоров'я CHIP001, додано CHIP100");
-        System.out.println("Тварин після змін: " + animalRepo.size());
+        ApiServer server = new ApiServer(port, animalRepo, scheduleRepo);
         try {
-            new FileStorage<>(Animal.class).save(outputFile, animalRepo.findAll());
-            log.info("Saved {} animals to {}", animalRepo.size(), outputFile);
-            System.out.println("Збережено у файл: " + outputFile);
-        } catch (IOException e) {
-            log.error("Failed to save {}: {}", outputFile, e.getMessage());
-            System.out.println("Не вдалося зберегти файл: " + e.getMessage());
+            server.start();
+        } catch (Exception e) {
+            log.error("Server failed to start: {}", e.getMessage(), e);
+            System.out.println("Не вдалося запустити сервер: " + e.getMessage());
             return;
         }
 
-        System.out.println("\nПовторне завантаження збереженого файлу");
-        AnimalRepository reloadedRepo = new AnimalRepository();
-        LoadResult reloadedResult = new DataLoader<>(Animal.class, reloadedRepo, validator).load(outputFile);
-        printSummary(outputFile, reloadedResult);
-        List<String> original = animalRepo.findAll().stream().map(Animal::toString).toList();
-        List<String> reloaded = reloadedRepo.findAll().stream().map(Animal::toString).toList();
-        System.out.println("Вміст збігається: " + original.equals(reloaded));
+        Runtime.getRuntime().addShutdownHook(new Thread(
+                () -> shutdown(server, animalRepo, scheduleRepo, animalsSaveFile, schedulesSaveFile),
+                "shutdown-hook"));
 
-        System.out.println("\nЛогування");
-        System.out.println("(INFO -- підсумок по кожному файлу; WARN -- кожен відкинутий запис; "
-                + "ERROR -- файл, який не вдалося прочитати; див. лог вище)");
+        System.out.println("\nСервер запущено: http://localhost:" + server.port());
+        System.out.println("Тварини: http://localhost:" + server.port() + "/api/animals");
+        System.out.println("Графіки догляду: http://localhost:" + server.port() + "/api/schedules");
+        System.out.println("Для зупинки натисніть Ctrl+C");
+    }
+
+    private static void shutdown(ApiServer server, AnimalRepository animalRepo,
+                                 CareScheduleRepository scheduleRepo,
+                                 Path animalsSaveFile, Path schedulesSaveFile) {
+        System.out.println("\nЗупинка сервера");
+        try {
+            server.stop();
+        } catch (Exception e) {
+            log.error("Server failed to stop cleanly: {}", e.getMessage(), e);
+            System.out.println("Помилка під час зупинки сервера: " + e.getMessage());
+        }
+        save(Animal.class, animalsSaveFile, animalRepo.findAll(), "тварин");
+        save(CareSchedule.class, schedulesSaveFile, scheduleRepo.findAll(), "графіків догляду");
+        System.out.println("Роботу завершено");
+    }
+
+    private static <T> void save(Class<T> type, Path file, List<T> items, String label) {
+        try {
+            new FileStorage<>(type).save(file, items);
+            log.info("Saved {} items to {}", items.size(), file);
+            System.out.println("Збережено " + label + ": " + items.size() + " -> " + file);
+        } catch (IOException e) {
+            log.error("Failed to save {}: {}", file, e.getMessage());
+            System.out.println("Не вдалося зберегти " + label + ": " + e.getMessage());
+        }
     }
 
     private static void printSummary(Path file, LoadResult result) {
         System.out.println("Файл " + file.getFileName() + ": прочитано " + result.read()
                 + ", додано " + result.added() + ", відкинуто " + result.rejectedCount());
-    }
-
-    private static void printRejected(LoadResult result) {
-        if (result.rejected().isEmpty()) {
-            System.out.println("Відкинутих записів немає");
-            return;
-        }
         result.rejected().forEach(rejection -> System.out.println("  " + rejection));
     }
 }

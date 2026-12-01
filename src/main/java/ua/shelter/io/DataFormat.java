@@ -4,7 +4,6 @@ import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -24,9 +23,7 @@ public enum DataFormat {
     }
 
     public ObjectMapper createMapper() {
-        ObjectMapper mapper = new ObjectMapper(factory.get());
-        mapper.registerModule(new JavaTimeModule());
-        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        ObjectMapper mapper = MapperConfig.configure(new ObjectMapper(factory.get()));
         mapper.enable(SerializationFeature.INDENT_OUTPUT);
         return mapper;
     }
