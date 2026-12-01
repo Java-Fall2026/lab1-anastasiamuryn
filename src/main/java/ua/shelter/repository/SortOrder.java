@@ -15,4 +15,8 @@ public enum SortOrder {
     public Comparator<String> identityComparator() {
         return identityComparator;
     }
+
+    public <T> Comparator<T> orient(Comparator<T> comparator) {
+        return this == DESC ? comparator.reversed() : comparator;
+    }
 }

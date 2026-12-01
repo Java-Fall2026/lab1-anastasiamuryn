@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.stream.Stream;
 
 public class GenericRepository<T> {
@@ -21,6 +22,7 @@ public class GenericRepository<T> {
     private final IdentityExtractor<T> extractor;
 
     private final Map<String, T> items = new LinkedHashMap<>();
+    private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
 
     public GenericRepository(String name, IdentityExtractor<T> extractor) {
         if (name == null || name.isBlank()) {
@@ -37,7 +39,14 @@ public class GenericRepository<T> {
 
     public boolean addIfAbsent(T item) {
         String identity = requireIdentity(item);
-        if (items.putIfAbsent(identity, item) != null) {
+        boolean added;
+        lock.writeLock().lock();
+        try {
+            added = items.putIfAbsent(identity, item) == null;
+        } finally {
+            lock.writeLock().unlock();
+        }
+        if (!added) {
             log.warn("[{}] duplicate rejected: {}", name, identity);
             return false;
         }
@@ -56,8 +65,35 @@ public class GenericRepository<T> {
         log.info("[{}] added items: {}", name, newItems.size());
     }
 
+    public boolean replace(T item) {
+        String identity = requireIdentity(item);
+        boolean replaced;
+        lock.writeLock().lock();
+        try {
+            replaced = items.containsKey(identity);
+            if (replaced) {
+                items.put(identity, item);
+            }
+        } finally {
+            lock.writeLock().unlock();
+        }
+        if (!replaced) {
+            log.warn("[{}] nothing to replace: {}", name, identity);
+            return false;
+        }
+        log.info("[{}] replaced: {}", name, identity);
+        return true;
+    }
+
     public boolean removeByIdentity(String identity) {
-        if (items.remove(identity) == null) {
+        T removed;
+        lock.writeLock().lock();
+        try {
+            removed = items.remove(identity);
+        } finally {
+            lock.writeLock().unlock();
+        }
+        if (removed == null) {
             log.warn("[{}] nothing to remove: {}", name, identity);
             return false;
         }
@@ -66,15 +102,34 @@ public class GenericRepository<T> {
     }
 
     public Optional<T> findByIdentity(String identity) {
-        return Optional.ofNullable(items.get(identity));
+        lock.readLock().lock();
+        try {
+            return Optional.ofNullable(items.get(identity));
+        } finally {
+            lock.readLock().unlock();
+        }
     }
 
     public List<T> findAll() {
-        return List.copyOf(items.values());
+        lock.readLock().lock();
+        try {
+            return List.copyOf(items.values());
+        } finally {
+            lock.readLock().unlock();
+        }
     }
 
     public int size() {
-        return items.size();
+        lock.readLock().lock();
+        try {
+            return items.size();
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    public String identityOf(T item) {
+        return requireIdentity(item);
     }
 
     public List<T> findAllSorted(Comparator<T> comparator) {
@@ -83,7 +138,7 @@ public class GenericRepository<T> {
 
     public List<T> findAllSorted(String criterion, Comparator<T> comparator) {
         Objects.requireNonNull(comparator, "Comparator must not be null");
-        List<T> result = items.values().stream()
+        List<T> result = findAll().stream()
                 .sorted(comparator)
                 .toList();
         log.info("[{}] sorted by {}, returned: {}", name, criterion, result.size());
@@ -92,7 +147,14 @@ public class GenericRepository<T> {
 
     public List<T> findAllSortedByIdentity(SortOrder order) {
         Objects.requireNonNull(order, "Sort order must not be null");
-        List<T> result = items.entrySet().stream()
+        Map<String, T> copy;
+        lock.readLock().lock();
+        try {
+            copy = new LinkedHashMap<>(items);
+        } finally {
+            lock.readLock().unlock();
+        }
+        List<T> result = copy.entrySet().stream()
                 .sorted(Map.Entry.comparingByKey(order.identityComparator()))
                 .map(Map.Entry::getValue)
                 .toList();
@@ -101,16 +163,22 @@ public class GenericRepository<T> {
     }
 
     public Stream<T> stream() {
-        return items.values().stream();
+        return findAll().stream();
     }
 
     private String put(T item) {
         String identity = requireIdentity(item);
-        if (items.containsKey(identity)) {
+        boolean added;
+        lock.writeLock().lock();
+        try {
+            added = items.putIfAbsent(identity, item) == null;
+        } finally {
+            lock.writeLock().unlock();
+        }
+        if (!added) {
             log.warn("[{}] duplicate rejected: {}", name, identity);
             throw new DuplicateIdentityException(identity, name);
         }
-        items.put(identity, item);
         return identity;
     }
 

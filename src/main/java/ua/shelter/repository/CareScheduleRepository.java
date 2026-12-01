@@ -19,10 +19,10 @@ public class CareScheduleRepository extends GenericRepository<CareSchedule> {
     private static final Logger log = LoggerFactory.getLogger(CareScheduleRepository.class);
 
     public CareScheduleRepository() {
-        super("schedules", CareScheduleRepository::identityOf);
+        super("schedules", CareScheduleRepository::scheduleIdentity);
     }
 
-    private static String identityOf(CareSchedule schedule) {
+    private static String scheduleIdentity(CareSchedule schedule) {
         return schedule.getAnimal().getChipNumber() + "|" + schedule.getStartDate();
     }
 
