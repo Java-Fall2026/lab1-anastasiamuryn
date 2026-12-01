@@ -28,7 +28,7 @@ public class Main {
     public static void main(String[] args) {
         log.info("Application started");
 
-        System.out.println("=== 1. Читання конфігурації ===");
+        System.out.println("Читання конфігурації");
         Path animalsFile;
         Path schedulesFile;
         Path brokenFile;
@@ -63,7 +63,7 @@ public class Main {
         DataLoader<Animal> animalLoader = new DataLoader<>(Animal.class, animalRepo, validator);
         DataLoader<CareSchedule> scheduleLoader = new DataLoader<>(CareSchedule.class, scheduleRepo, validator);
 
-        System.out.println("\n=== 2. Завантаження файлів даних ===");
+        System.out.println("\nЗавантаження файлів даних");
         LoadResult animalsResult = animalLoader.load(animalsFile);
         printSummary(animalsFile, animalsResult);
         LoadResult schedulesResult = scheduleLoader.load(schedulesFile);
@@ -74,11 +74,11 @@ public class Main {
         System.out.println("У репозиторіях: тварин " + animalRepo.size()
                 + ", графіків догляду " + scheduleRepo.size());
 
-        System.out.println("\n=== 3. Відкинуті записи ===");
+        System.out.println("\nВідкинуті записи");
         printRejected(animalsResult);
         printRejected(schedulesResult);
 
-        System.out.println("\n=== 4. Спроба завантажити пошкоджений файл ===");
+        System.out.println("Спроба завантажити пошкоджений файл");
         int before = animalRepo.size();
         LoadResult brokenResult = animalLoader.load(brokenFile);
         printSummary(brokenFile, brokenResult);
@@ -86,7 +86,7 @@ public class Main {
         System.out.println("Тварин у репозиторії до: " + before + ", після: " + animalRepo.size()
                 + " (програма продовжує роботу)");
 
-        System.out.println("\n=== 5. Зміна репозиторію та збереження в новий файл ===");
+        System.out.println("\nЗміна репозиторію та збереження в новий файл");
         animalRepo.removeByIdentity("CHIP002");
         animalRepo.findByIdentity("CHIP001").ifPresent(animal -> animal.setHealth("QUARANTINE"));
         animalRepo.add(Animal.of("CHIP100", "Zeus", new Species("DOG001", "Dog", "CARNIVORE"),
@@ -103,7 +103,7 @@ public class Main {
             return;
         }
 
-        System.out.println("\n=== 6. Повторне завантаження збереженого файлу ===");
+        System.out.println("\nПовторне завантаження збереженого файлу");
         AnimalRepository reloadedRepo = new AnimalRepository();
         LoadResult reloadedResult = new DataLoader<>(Animal.class, reloadedRepo, validator).load(outputFile);
         printSummary(outputFile, reloadedResult);
@@ -111,7 +111,7 @@ public class Main {
         List<String> reloaded = reloadedRepo.findAll().stream().map(Animal::toString).toList();
         System.out.println("Вміст збігається: " + original.equals(reloaded));
 
-        System.out.println("\n=== 7. Логування ===");
+        System.out.println("\nЛогування");
         System.out.println("(INFO -- підсумок по кожному файлу; WARN -- кожен відкинутий запис; "
                 + "ERROR -- файл, який не вдалося прочитати; див. лог вище)");
     }
