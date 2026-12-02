@@ -203,29 +203,6 @@ Raw types заборонені. Порту й шляхів до файлів у 
 - пояснення, як репозиторій витримує паралельні запити (пункт 8).
 
 ---
-Ендпоінти тварин /api/animals
-| Метод  | Шлях                      | Параметри      | Успіх                                    | Помилки |
-| GET    | /api/animals              | `nickname` (частина клички), `bornFrom`, `bornTo` (РРРР-ММ-ДД), `sort` (`chipNumber`, `nickname`, `birthDate`, `health`), `order` (`ASC`, `DESC`), `limit`, `offset` 
-                                                      | 200, масив                                | 400 |
-| GET    | /api/animals/stats        | без параметрів | 200, кількість тварин за станом здоров'я  | 400 |
-| GET    | /api/animals/{chipNumber} |                | 200, об'єкт                               | 404 |
-| POST   | /api/animals` | тіло JSON | 201, об'єкт і `Location`                                   | 400, 409, 415 |
-| PUT    | /api/animals/{chipNumber} | тіло JSON | 200, об'єкт                                    | 400, 404, 415 |
-| DELETE | /api/animals/{chipNumber} | | 204, без тіла                                            | 404 |
-
-
-Ендпоінти графіків догляду api/schedules
-| Метод  | Шлях                                      | Параметри      | Успіх                    | Помилки |
-| GET    | /api/schedules                            | `keeper` (частина імені працівника), `startFrom`, `startTo` (РРРР-ММ-ДД), `sort` (`startDate`, `endDate`, `feedingsPerDay`, `keeper`, `animal`), `order` (`ASC`, `DESC`), `limit`, `offset`                                                              | 200, масив               | 400 |
-| GET    | /api/schedules/stats                      | без параметрів | 200, середня кількість годувань на працівника | 400 |
-| GET    | /api/schedules/{chipNumber}\|{startDate}` |                | 200, об'єкт              | 404 |
-| POST   | /api/schedules`                           | тіло JSON      | 201, об'єкт і `Location` | 400, 409, 415 |
-| PUT    | /api/schedules/{chipNumber}\|{startDate}` | тіло JSON      | 200, об'єкт              | 400, 404, 415 |
-| DELETE | /api/schedules/{chipNumber}\|{startDate}` |                | 204, без тіла            | 404 |
-
-5 пункт. Невідоме поле в тілі запиту відхиляється з 400 і назвою поля, бо ObjectMapper налаштований із FAIL_ON_UNKNOWN_PROPERTIES. Невідомий, порожній або повторений параметр запиту теж дає 400 зі списком дозволених параметрів. Я обрала відхилення щоб помилка в назві не залишалася незамітною
-
-8 пункт. GenericRepository зберігає елементи в LinkedHashMap під ReentrantReadWriteLock: читання (findByIdentity, findAll, size) беруть блокування читання, а add, addIfAbsen, replace і removeByIdentit беруть блокування запису. Перевірка наявності й вставка виконуються  через putIfAbsent під блокуванням запису. Окремі кроки не підходять: два потоки можуть одночасно побачити, що ключа немає, і двоє вставити об'єкт, тому було б два 201 замість 201 і 409. findAll повертає незмінну копію, зроблену під блокуванням, тому ітерація не конфліктує із записом
 
 ### 🤖 Частина про AI
 
